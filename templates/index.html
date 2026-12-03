@@ -5350,9 +5350,12 @@
                                 <span class="text-[10px] text-emerald-600 font-semibold uppercase">Zalecane</span>
                             </div>
                             <div class="flex items-center gap-2">
-                                <input type="text" readonly id="cbUrlSms" value="${cbSms}" class="flex-1 bg-white dark:bg-slate-800 px-2.5 py-1.5 rounded-lg font-mono text-[11px] text-blue-600 dark:text-blue-300 border border-slate-300 dark:border-slate-600 outline-none select-all">
-                                <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('cbUrlSms').value); alert('Skopiowano adres raportów SMS!');" class="px-3 py-1.5 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors text-xs">
+                                <input type="text" id="cbUrlSms" value="${cbSms}" class="flex-1 bg-white dark:bg-slate-800 px-2.5 py-1.5 rounded-lg font-mono text-[11px] text-blue-600 dark:text-blue-300 border border-slate-300 dark:border-slate-600 outline-none select-all">
+                                <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('cbUrlSms').value); Swal.fire({ icon: 'success', title: 'Skopiowano!', text: 'Adres skopiowany do schowka.', timer: 1200, showConfirmButton: false });" class="px-3 py-1.5 bg-slate-200 dark:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-lg font-semibold hover:bg-slate-300 transition-colors text-xs">
                                     Kopiuj
+                                </button>
+                                <button type="button" onclick="autoRegisterCallbackSmsApi(document.getElementById('cbUrlSms').value, 'sms')" class="px-3 py-1.5 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors text-xs flex items-center gap-1">
+                                    <i class="fa-solid fa-bolt"></i> Aktywuj w SMSAPI
                                 </button>
                             </div>
                             <p class="text-[10px] text-slate-400 mt-1">Automatycznie zmienia status w historii na DORĘCZONA / NIEDORĘCZONA.</p>
@@ -5367,9 +5370,12 @@
                                 <span class="text-[10px] text-cyan-600 font-semibold uppercase">Zalecane</span>
                             </div>
                             <div class="flex items-center gap-2">
-                                <input type="text" readonly id="cbUrlShort" value="${cbShort}" class="flex-1 bg-white dark:bg-slate-800 px-2.5 py-1.5 rounded-lg font-mono text-[11px] text-blue-600 dark:text-blue-300 border border-slate-300 dark:border-slate-600 outline-none select-all">
-                                <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('cbUrlShort').value); alert('Skopiowano adres kliknięć idz.do!');" class="px-3 py-1.5 bg-cyan-600 text-white rounded-lg font-semibold hover:bg-cyan-700 transition-colors text-xs">
+                                <input type="text" id="cbUrlShort" value="${cbShort}" class="flex-1 bg-white dark:bg-slate-800 px-2.5 py-1.5 rounded-lg font-mono text-[11px] text-blue-600 dark:text-blue-300 border border-slate-300 dark:border-slate-600 outline-none select-all">
+                                <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('cbUrlShort').value); Swal.fire({ icon: 'success', title: 'Skopiowano!', text: 'Adres skopiowany do schowka.', timer: 1200, showConfirmButton: false });" class="px-3 py-1.5 bg-slate-200 dark:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-lg font-semibold hover:bg-slate-300 transition-colors text-xs">
                                     Kopiuj
+                                </button>
+                                <button type="button" onclick="autoRegisterCallbackSmsApi(document.getElementById('cbUrlShort').value, 'shorturl')" class="px-3 py-1.5 bg-cyan-600 text-white rounded-lg font-semibold hover:bg-cyan-700 transition-colors text-xs flex items-center gap-1">
+                                    <i class="fa-solid fa-bolt"></i> Aktywuj w SMSAPI
                                 </button>
                             </div>
                             <p class="text-[10px] text-slate-400 mt-1">Rejestruje natychmiast każde kliknięcie w link ze szczegółami urządzenia.</p>
@@ -5384,19 +5390,63 @@
                                 <span class="text-[10px] text-purple-600 font-semibold uppercase">Opcjonalne</span>
                             </div>
                             <div class="flex items-center gap-2">
-                                <input type="text" readonly id="cbUrlInbound" value="${cbInbound}" class="flex-1 bg-white dark:bg-slate-800 px-2.5 py-1.5 rounded-lg font-mono text-[11px] text-blue-600 dark:text-blue-300 border border-slate-300 dark:border-slate-600 outline-none select-all">
-                                <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('cbUrlInbound').value); alert('Skopiowano adres odbioru SMS!');" class="px-3 py-1.5 bg-purple-600 text-white rounded-lg font-semibold hover:bg-purple-700 transition-colors text-xs">
+                                <input type="text" id="cbUrlInbound" value="${cbInbound}" class="flex-1 bg-white dark:bg-slate-800 px-2.5 py-1.5 rounded-lg font-mono text-[11px] text-blue-600 dark:text-blue-300 border border-slate-300 dark:border-slate-600 outline-none select-all">
+                                <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('cbUrlInbound').value); Swal.fire({ icon: 'success', title: 'Skopiowano!', text: 'Adres skopiowany do schowka.', timer: 1200, showConfirmButton: false });" class="px-3 py-1.5 bg-slate-200 dark:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-lg font-semibold hover:bg-slate-300 transition-colors text-xs">
                                     Kopiuj
+                                </button>
+                                <button type="button" onclick="autoRegisterCallbackSmsApi(document.getElementById('cbUrlInbound').value, 'incoming')" class="px-3 py-1.5 bg-purple-600 text-white rounded-lg font-semibold hover:bg-purple-700 transition-colors text-xs flex items-center gap-1">
+                                    <i class="fa-solid fa-bolt"></i> Aktywuj w SMSAPI
                                 </button>
                             </div>
                             <p class="text-[10px] text-slate-400 mt-1">Przekazuje odpowiedzi i wiadomości przychodzące od klientów do aplikacji.</p>
                         </div>
                     </div>
                 `,
-                confirmButtonText: 'Zamknij',
-                confirmButtonColor: '#2563eb',
-                width: '620px'
+                showCancelButton: true,
+                cancelButtonText: 'Zamknij',
+                confirmButtonText: '🗑️ Wyłącz / Wyczyść callbacki w SMSAPI',
+                confirmButtonColor: '#e11d48',
+                width: '680px'
+            }).then(async (result) => {
+                if (result.isConfirmed) {
+                    await autoRegisterCallbackSmsApi('', 'clear');
+                }
             });
+        }
+
+        async function autoRegisterCallbackSmsApi(url, type) {
+            Swal.fire({
+                title: 'Wysyłanie do SMSAPI...',
+                text: 'Rejestracja i aktywacja adresu webhook w SMSAPI...',
+                allowOutsideClick: false,
+                didOpen: () => { Swal.showLoading(); }
+            });
+
+            try {
+                const res = await fetch('/api/callbacks/smsapi/manage', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: url, type: type })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Sukces!',
+                        text: data.message || 'Adres callback został zaktualizowany i aktywowany w SMSAPI!',
+                        timer: 2500
+                    });
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Błąd konfiguracji',
+                        text: data.error || 'Nie udało się zaktualizować callbacku w SMSAPI.'
+                    });
+                }
+            } catch (e) {
+                Swal.fire({ icon: 'error', title: 'Błąd połączenia', text: e.message });
+            }
+        }
         }
 
         // ==========================================
