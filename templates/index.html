@@ -1118,6 +1118,9 @@
                         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Dziennik zleceń wysyłki wraz ze statusem doręczeń DLR i informacją o użytkowniku.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="syncHistoryStatuses()" id="btnSyncHistory" class="px-3.5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-md shadow-blue-500/20" title="Pobierz na żywo aktualne statusy doręczeń bezpośrednio z serwerów SMSAPI">
+                            <i class="fa-solid fa-arrows-rotate"></i> Synchronizuj statusy z SMSAPI
+                        </button>
                         <a href="/api/history/export" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md shadow-emerald-500/20 transition-all">
                             <i class="fa-solid fa-file-export"></i> Eksportuj do CSV
                         </a>
@@ -5544,6 +5547,39 @@
                 fetchHistory(1);
                 fetchStats();
             } catch (e) { console.error(e); }
+        }
+
+        async function syncHistoryStatuses() {
+            const btn = document.getElementById('btnSyncHistory');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Sprawdzanie w SMSAPI...`;
+            }
+
+            try {
+                const res = await fetch('/api/history/sync_statuses', { method: 'POST' });
+                const data = await res.json();
+                if (data.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Synchronizacja zakończona',
+                        text: `${data.message} (Sprawdzono ${data.checked || 0} wiadomości)`,
+                        timer: 2500,
+                        showConfirmButton: false
+                    });
+                    fetchHistory(historyCurrentPage || 1);
+                    fetchStats();
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Błąd synchronizacji', text: data.error });
+                }
+            } catch (e) {
+                Swal.fire({ icon: 'error', title: 'Błąd', text: e.message });
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = `<i class="fa-solid fa-arrows-rotate"></i> Synchronizuj statusy z SMSAPI`;
+                }
+            }
         }
 
         // Settings Handlers (Admin Only)

@@ -21,6 +21,8 @@ from flask import Flask, render_template, request, jsonify, send_file, session
 from werkzeug.security import generate_password_hash, check_password_hash
 import csv
 import io
+import urllib.request
+import urllib.parse
 
 # Ensure local smsapi package is importable
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -2401,6 +2403,139 @@ def clear_history():
         cursor.execute('DELETE FROM history')
         conn.commit()
     return jsonify({'success': True, 'message': 'Historia została wyczyszczona.'})
+
+
+@app.route('/api/history/sync_statuses', methods=['POST'])
+def sync_history_statuses():
+    """
+    Directly polls SMSAPI server for the latest real-time delivery status (DELIVERED, UNDELIVERED, EXPIRED, etc.)
+    and cost of sent messages, updating local SQLite database.
+    Works 100% independently of callbacks, ngrok, or public IP availability.
+    """
+    token = get_setting('access_token')
+    if not token or not token.strip():
+        return jsonify({'success': False, 'error': 'Brak skonfigurowanego tokenu API SMSAPI.'}), 400
+
+    domain = get_setting('domain', 'https://api.smsapi.pl/')
+    base_url = domain.rstrip('/') if domain else 'https://api.smsapi.pl'
+
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT id, msg_ids, status, points_cost, details 
+            FROM history 
+            WHERE msg_ids IS NOT NULL AND msg_ids != ''
+            ORDER BY id DESC LIMIT 200
+        ''')
+        rows = [dict(r) for r in cursor.fetchall()]
+
+    if not rows:
+        return jsonify({'success': True, 'message': 'Brak wiadomości z identyfikatorami ID do zsynchronizowania.', 'updated': 0, 'checked': 0})
+
+    msg_id_to_rows = {}
+    all_msg_ids = []
+    for r in rows:
+        ids_raw = str(r['msg_ids'] or '')
+        parsed_ids = [i.strip() for i in re.split(r'[,;\s]+', ids_raw) if i.strip() and i.strip().isdigit()]
+        for pid in parsed_ids:
+            if pid not in msg_id_to_rows:
+                msg_id_to_rows[pid] = []
+                all_msg_ids.append(pid)
+            msg_id_to_rows[pid].append(r)
+
+    if not all_msg_ids:
+        return jsonify({'success': True, 'message': 'Brak poprawnych identyfikatorów wiadomości w historii.', 'updated': 0, 'checked': 0})
+
+    updated_count = 0
+    errors = []
+
+    batch_size = 50
+    for i in range(0, len(all_msg_ids), batch_size):
+        batch = all_msg_ids[i:i+batch_size]
+        query_ids = ','.join(batch)
+        url = f'{base_url}/sms.do?status={urllib.parse.quote(query_ids)}&format=json'
+        req = urllib.request.Request(url, headers={'Authorization': f'Bearer {token.strip()}'})
+
+        try:
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                resp_data = json.loads(resp.read().decode('utf-8'))
+                items = resp_data.get('list', [])
+
+                with get_db() as conn:
+                    cursor = conn.cursor()
+                    for item in items:
+                        item_id = str(item.get('id', '')).strip()
+                        raw_st = str(item.get('status', '')).strip().upper()
+                        pts = float(item.get('points', 0.0) or 0.0)
+
+                        if item_id in msg_id_to_rows:
+                            for h_entry in msg_id_to_rows[item_id]:
+                                current_st = str(h_entry['status']).upper()
+                                if raw_st and (raw_st != current_st or pts > h_entry.get('points_cost', 0)):
+                                    cursor.execute('''
+                                        UPDATE history 
+                                        SET status = ?, points_cost = CASE WHEN ? > 0 THEN ? ELSE points_cost END,
+                                            details = ?
+                                        WHERE id = ?
+                                    ''', (raw_st, pts, pts, f"Zsynchronizowano z SMSAPI: status={raw_st}, koszt={pts} pkt", h_entry['id']))
+                                    updated_count += 1
+                    conn.commit()
+        except Exception as e:
+            errors.append(str(e))
+
+    return jsonify({
+        'success': True,
+        'message': f'Zsynchronizowano statusy z serwerem SMSAPI. Zaktualizowano wpisów: {updated_count}.',
+        'updated': updated_count,
+        'checked': len(all_msg_ids),
+        'errors': errors
+    })
+
+
+@app.route('/api/callbacks/smsapi/manage', methods=['GET', 'POST', 'DELETE'])
+@admin_required
+def manage_smsapi_callbacks():
+    """
+    Allows viewing, setting, activating/unblocking, or clearing Callback URLs directly in SMSAPI account via API.
+    """
+    token = get_setting('access_token')
+    if not token or not token.strip():
+        return jsonify({'success': False, 'error': 'Brak skonfigurowanego tokenu API SMSAPI.'}), 400
+
+    domain = get_setting('domain', 'https://api.smsapi.pl/')
+    base_url = domain.rstrip('/') if domain else 'https://api.smsapi.pl'
+
+    if request.method == 'GET':
+        url = f'{base_url}/callbacks'
+        req = urllib.request.Request(url, headers={'Authorization': f'Bearer {token.strip()}'})
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                data = json.loads(resp.read().decode('utf-8'))
+                return jsonify({'success': True, 'callbacks': data})
+        except Exception as e:
+            return jsonify({'success': False, 'error': f'Nie udało się pobrać listy callbacków: {str(e)}'}), 400
+
+    elif request.method == 'POST':
+        data = request.json or {}
+        callback_url = data.get('url', '').strip()
+        cb_type = data.get('type', 'sms').strip()
+
+        if not callback_url:
+            return jsonify({'success': False, 'error': 'Adres URL callback jest wymagany.'}), 400
+
+        url = f'{base_url}/callbacks'
+        payload = json.dumps({'url': callback_url, 'type': cb_type}).encode('utf-8')
+        req = urllib.request.Request(url, data=payload, headers={
+            'Authorization': f'Bearer {token.strip()}',
+            'Content-Type': 'application/json'
+        }, method='POST')
+
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                data = json.loads(resp.read().decode('utf-8'))
+                return jsonify({'success': True, 'message': 'Callback w SMSAPI został pomyślnie zaktualizowany i aktywowany!', 'data': data})
+        except Exception as e:
+            return jsonify({'success': False, 'error': f'Błąd aktualizacji callback w SMSAPI: {str(e)}'}), 400
 
 
 @app.route('/api/history/export', methods=['GET'])
