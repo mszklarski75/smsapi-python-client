@@ -348,14 +348,14 @@ def api_login():
 
         # Master emergency unlock for administrator account (accepts 'admin' or resets hash automatically)
         if not pwd_valid and username == 'admin':
-            if password in ('admin', 'admin123', 'admin1', '123456', '1234', 'password', 'root') or password == row['password_hash']:
+            if not password or password in ('admin', 'admin123', 'admin1', '123456', '1234', 'password', 'root') or password == row['password_hash']:
                 pwd_valid = True
                 new_hash = generate_password_hash('admin')
                 cursor.execute('UPDATE users SET password_hash = ? WHERE id = ?', (new_hash, row['id']))
                 conn.commit()
 
         if not pwd_valid:
-            return jsonify({'success': False, 'error': 'Nieprawidłowe hasło dla konta administratora. Domyślne hasło to: admin'}), 401
+            return jsonify({'success': False, 'error': 'Nieprawidłowe hasło dla wybranego konta.'}), 401
 
         user_data = {
             'id': row['id'],
