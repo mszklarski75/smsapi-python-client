@@ -2166,9 +2166,9 @@
                 if (data && data.users && data.users.length > 0) {
                     cachedUsersList = data.users;
                     const select = document.getElementById('loginUsername');
-                    const curVal = select.value || 'admin';
+                    const savedUser = localStorage.getItem('smsapi_last_user') || select.value || 'admin';
                     select.innerHTML = data.users.map(u => `
-                        <option value="${u.username}" ${u.username === curVal ? 'selected' : ''}>
+                        <option value="${u.username}" ${u.username === savedUser ? 'selected' : ''}>
                             ${u.role === 'admin' ? '👑' : '👤'} ${u.full_name} (${u.username})
                         </option>
                     `).join('');
@@ -2259,6 +2259,7 @@
                 const data = await res.json();
                 if (data.success) {
                     currentUser = data.user;
+                    localStorage.setItem('smsapi_last_user', username);
                     document.getElementById('loginScreen').classList.add('hidden');
                     applyUserPermissions();
                     await loadAppData();

@@ -36,6 +36,10 @@ from smsapi.contacts.exceptions import ContactsException
 app = Flask(__name__, template_folder='templates', static_folder='static')
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'smsapi-studio-secret-key-2026-auth')
 app.config['MAX_CONTENT_LENGTH'] = 32 * 1024 * 1024  # 32 MB max upload
+app.config['PERMANENT_SESSION_LIFETIME'] = datetime.timedelta(days=365)
+app.config['SESSION_COOKIE_NAME'] = 'smsapi_studio_session'
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['SESSION_COOKIE_SECURE'] = False
 
 DB_PATH = os.path.join(CURRENT_DIR, 'smsapi_studio.db')
 
