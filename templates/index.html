@@ -618,23 +618,46 @@
 
                 <div id="csvWorkspace" class="hidden space-y-6">
                     <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
-                        <h3 class="font-bold text-base flex items-center gap-2">
-                            <i class="fa-solid fa-sliders text-blue-500"></i> Konfiguracja szablonu i kolumn
-                        </h3>
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-700">
+                            <h3 class="font-bold text-base flex items-center gap-2">
+                                <i class="fa-solid fa-sliders text-blue-500"></i> Konfiguracja szablonu i kolumn
+                            </h3>
+                            <div class="flex items-center gap-3 text-xs flex-wrap">
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-slate-700 dark:text-slate-300">
+                                    <input type="checkbox" id="csvHasHeaderChk" onchange="rebuildCsvFromRawData()" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                                    <span>Pierwszy wiersz to nagłówek kolumn</span>
+                                </label>
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-slate-700 dark:text-slate-300">
+                                    <input type="checkbox" id="csvDeduplicateChk" checked onchange="updateCsvMergedPreview()" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer">
+                                    <span>Usuń duplikaty numerów</span>
+                                </label>
+                            </div>
+                        </div>
 
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div>
                                 <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Kolumna z numerem telefonu</label>
                                 <select id="csvPhoneColumn" onchange="updateCsvMergedPreview()" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 dark:bg-slate-700 outline-none"></select>
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Dostępne zmienne z nagłówków</label>
-                                <div id="csvPlaceholderPills" class="flex flex-wrap gap-1.5 p-2 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-700 text-xs"></div>
+                                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Nazwa nadawcy (Sender ID)</label>
+                                <select id="csvSenderSelect" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 dark:bg-slate-700 outline-none">
+                                    <option value="">Pole nadawcy (domyślne 2Way)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Dostępne zmienne z pliku</label>
+                                <div id="csvPlaceholderPills" class="flex flex-wrap gap-1.5 p-2 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-700 text-xs min-h-[38px] items-center"></div>
                             </div>
                         </div>
 
                         <div>
-                            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Szablon wiadomości masowej (kliknij w zmienną powyżej, aby wstawić)</label>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-xs font-semibold uppercase text-slate-500">Szablon wiadomości masowej (kliknij w zmienną powyżej, aby wstawić)</label>
+                                <span id="csvStatsBadge" class="text-xs font-bold text-slate-500 dark:text-slate-400">
+                                    Wczytano: <span id="csvRowCountBadge" class="text-blue-600">0</span> wierszy | Do wysyłki: <span id="csvUniqueCountBadge" class="text-emerald-600">0</span> numerów (<span id="csvDupCountBadge" class="text-amber-600">0</span> duplikatów)
+                                </span>
+                            </div>
                             <textarea id="csvMessageTemplate" rows="3" oninput="updateCsvMergedPreview()" placeholder="Wpisz treść ze zmiennymi np: Witaj [%imie%]! Twoje zamówienie [%zamowienie%] zostało wysłane." class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-600 dark:bg-slate-700/50 outline-none"></textarea>
                         </div>
 
@@ -651,7 +674,7 @@
                             </div>
 
                             <button onclick="startBulkCsvSending()" id="btnStartBulk" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow-md transition-all flex items-center gap-2">
-                                <i class="fa-solid fa-play"></i> Uruchom masową wysyłkę (<span id="csvRowCountBadge">0</span> rekordów)
+                                <i class="fa-solid fa-play"></i> Uruchom masową wysyłkę (<span id="csvButtonCountBadge">0</span> odbiorców)
                             </button>
                         </div>
                     </div>
@@ -2527,6 +2550,12 @@
                         sendersList.map(s => `<option value="${s.sender}" ${s.default ? 'selected' : ''}>${s.sender} (${s.status})</option>`).join('');
                 }
 
+                const csvSenderSelect = document.getElementById('csvSenderSelect');
+                if (csvSenderSelect) {
+                    csvSenderSelect.innerHTML = `<option value="">Pole nadawcy (domyślne 2Way)</option>` +
+                        sendersList.map(s => `<option value="${s.sender}" ${s.default ? 'selected' : ''}>${s.sender} (${s.status})</option>`).join('');
+                }
+
                 if (sendersListDiv) {
                     if (sendersList.length === 0) {
                         sendersListDiv.innerHTML = `<p class="text-slate-400 py-3 text-center">Brak zarejestrowanych nadawców lub brak połączenia.</p>`;
@@ -2973,20 +3002,78 @@
         }
 
         // CSV Bulk
+        let rawCsvRows = [];
+        let parsedCsvData = [];
+        let csvDetectedFields = [];
+
         function handleCsvFileUpload(event) {
             const file = event.target.files[0];
             if (!file) return;
 
             Papa.parse(file, {
-                header: true,
-                skipEmptyLines: true,
+                header: false,
+                skipEmptyLines: 'greedy',
                 complete: function(results) {
                     if (results.data && results.data.length > 0) {
-                        parsedCsvData = results.data;
-                        setupCsvMapping(results.meta.fields || Object.keys(results.data[0]));
+                        rawCsvRows = results.data.filter(r => r && r.length > 0 && r.some(c => String(c).trim() !== ''));
+                        
+                        // Auto-detect whether row 0 is a header or phone data
+                        let looksLikeHeader = false;
+                        if (rawCsvRows.length > 1) {
+                            const firstRowCell = String(rawCsvRows[0][0] || '').trim().replace(/[\s\-\+\(\)\.]/g, '');
+                            // If first cell contains letters or header words like 'tel', 'phone', 'imie', 'nazwisko'
+                            if (/[a-zA-ZąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/.test(rawCsvRows[0][0]) && !/^\+?\d{7,15}$/.test(firstRowCell)) {
+                                looksLikeHeader = true;
+                            }
+                        }
+
+                        const hasHeaderChk = document.getElementById('csvHasHeaderChk');
+                        if (hasHeaderChk) {
+                            hasHeaderChk.checked = looksLikeHeader;
+                        }
+
+                        rebuildCsvFromRawData();
                     }
                 }
             });
+        }
+
+        function rebuildCsvFromRawData() {
+            if (!rawCsvRows || rawCsvRows.length === 0) return;
+            const hasHeader = document.getElementById('csvHasHeaderChk')?.checked || false;
+
+            let fields = [];
+            let dataRows = [];
+
+            if (hasHeader && rawCsvRows.length > 1) {
+                fields = rawCsvRows[0].map((f, i) => (String(f).trim() || `Kolumna ${i+1}`));
+                const rawBody = rawCsvRows.slice(1);
+                dataRows = rawBody.map(r => {
+                    const obj = {};
+                    fields.forEach((f, idx) => {
+                        obj[f] = r[idx] !== undefined ? String(r[idx]).trim() : '';
+                    });
+                    return obj;
+                });
+            } else {
+                // No header: all rows (including row 0) are data!
+                const maxCols = Math.max(...rawCsvRows.map(r => r.length));
+                fields = Array.from({ length: maxCols }, (_, i) => {
+                    const sampleVal = rawCsvRows[0][i] ? ` (${String(rawCsvRows[0][i]).trim()})` : '';
+                    return `Kolumna ${i+1}${sampleVal}`;
+                });
+                dataRows = rawCsvRows.map(r => {
+                    const obj = {};
+                    fields.forEach((f, idx) => {
+                        obj[f] = r[idx] !== undefined ? String(r[idx]).trim() : '';
+                    });
+                    return obj;
+                });
+            }
+
+            parsedCsvData = dataRows;
+            csvDetectedFields = fields;
+            setupCsvMapping(fields);
         }
 
         function setupCsvMapping(fields) {
@@ -2994,16 +3081,15 @@
             const pillsDiv = document.getElementById('csvPlaceholderPills');
             phoneColSelect.innerHTML = fields.map(f => `<option value="${f}">${f}</option>`).join('');
 
-            const phoneField = fields.find(f => /tel|phone|numer|kom|telefon/i.test(f));
+            const phoneField = fields.find(f => /tel|phone|numer|kom|telefon/i.test(f)) || fields[0];
             if (phoneField) phoneColSelect.value = phoneField;
 
             pillsDiv.innerHTML = fields.map(f => `
-                <button type="button" onclick="insertCsvPlaceholder('${f}')" class="px-2 py-1 rounded bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 hover:bg-blue-200 transition-colors">
+                <button type="button" onclick="insertCsvPlaceholder('${f}')" class="px-2 py-1 rounded bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 hover:bg-blue-200 transition-colors text-xs font-mono font-semibold">
                     [%${f}%]
                 </button>
             `).join('');
 
-            document.getElementById('csvRowCountBadge').textContent = parsedCsvData.length;
             document.getElementById('csvWorkspace').classList.remove('hidden');
             updateCsvMergedPreview();
         }
@@ -3013,50 +3099,149 @@
             updateCsvMergedPreview();
         }
 
-        function updateCsvMergedPreview() {
-            if (!parsedCsvData || parsedCsvData.length === 0) return;
-            const phoneField = document.getElementById('csvPhoneColumn').value;
-            const template = document.getElementById('csvMessageTemplate').value || '';
-            const thead = document.getElementById('csvPreviewThead');
-            const tbody = document.getElementById('csvPreviewTbody');
+        function getFilteredCsvItems() {
+            if (!parsedCsvData || parsedCsvData.length === 0) return { items: [], duplicatesCount: 0, totalRaw: 0 };
+            const phoneField = document.getElementById('csvPhoneColumn')?.value || '';
+            const template = document.getElementById('csvMessageTemplate')?.value || '';
+            const deduplicate = document.getElementById('csvDeduplicateChk')?.checked ?? true;
 
-            thead.innerHTML = `<tr><th class="py-2 px-3">#</th><th class="py-2 px-3">Telefon (${phoneField})</th><th class="py-2 px-3">Wygenerowana treść</th></tr>`;
+            const seenPhones = new Set();
+            const items = [];
+            let duplicatesCount = 0;
 
-            const previewRows = parsedCsvData.slice(0, 8);
-            tbody.innerHTML = previewRows.map((row, idx) => {
+            parsedCsvData.forEach(row => {
+                const rawPhone = String(row[phoneField] || '').trim();
+                const cleanPhone = rawPhone.replace(/[\s\-\+\(\)\.]/g, '');
+                if (!cleanPhone) return;
+
+                if (deduplicate) {
+                    if (seenPhones.has(cleanPhone)) {
+                        duplicatesCount++;
+                        return;
+                    }
+                    seenPhones.add(cleanPhone);
+                }
+
                 let msg = template;
                 Object.keys(row).forEach(k => {
                     msg = msg.replaceAll(`[%${k}%]`, row[k] || '');
                 });
-                return `
-                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30">
-                        <td class="py-2 px-3 font-mono text-slate-400">${idx + 1}</td>
-                        <td class="py-2 px-3 font-semibold text-blue-600">${row[phoneField] || '<span class="text-rose-500">Brak</span>'}</td>
-                        <td class="py-2 px-3 text-slate-700 dark:text-slate-200">${msg || '<i class="text-slate-400">Wpisz szablon powyżej...</i>'}</td>
-                    </tr>
-                `;
-            }).join('');
+
+                items.push({ to: rawPhone, cleanTo: cleanPhone, message: msg, rawRow: row });
+            });
+
+            return { items, duplicatesCount, totalRaw: parsedCsvData.length };
+        }
+
+        function updateCsvMergedPreview() {
+            if (!parsedCsvData || parsedCsvData.length === 0) return;
+            const phoneField = document.getElementById('csvPhoneColumn')?.value || '';
+            const template = document.getElementById('csvMessageTemplate')?.value || '';
+            const thead = document.getElementById('csvPreviewThead');
+            const tbody = document.getElementById('csvPreviewTbody');
+
+            const { items, duplicatesCount, totalRaw } = getFilteredCsvItems();
+
+            document.getElementById('csvRowCountBadge').textContent = totalRaw;
+            document.getElementById('csvUniqueCountBadge').textContent = items.length;
+            document.getElementById('csvDupCountBadge').textContent = duplicatesCount;
+            document.getElementById('csvButtonCountBadge').textContent = items.length;
+
+            thead.innerHTML = `<tr><th class="py-2 px-3">#</th><th class="py-2 px-3">Telefon (${phoneField})</th><th class="py-2 px-3">Wygenerowana treść</th></tr>`;
+
+            const previewRows = items.slice(0, 8);
+            if (previewRows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="3" class="py-6 text-center text-slate-400">Brak wierszy lub kolumna telefonu jest pusta.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = previewRows.map((item, idx) => `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30">
+                    <td class="py-2 px-3 font-mono text-slate-400">${idx + 1}</td>
+                    <td class="py-2 px-3 font-semibold text-blue-600 font-mono">${item.to || '<span class="text-rose-500">Brak</span>'}</td>
+                    <td class="py-2 px-3 text-slate-700 dark:text-slate-200">${item.message || '<i class="text-slate-400">Wpisz szablon powyżej...</i>'}</td>
+                </tr>
+            `).join('');
         }
 
         async function startBulkCsvSending() {
             if (!parsedCsvData || parsedCsvData.length === 0) return;
-            const phoneField = document.getElementById('csvPhoneColumn').value;
+            const { items, duplicatesCount, totalRaw } = getFilteredCsvItems();
             const template = document.getElementById('csvMessageTemplate').value.trim();
             const isTest = document.getElementById('csvChkTest').checked;
             const isNormalize = document.getElementById('csvChkNormalize').checked;
+            const sender = document.getElementById('csvSenderSelect')?.value || '';
 
             if (!template) {
-                Swal.fire({ icon: 'warning', title: 'Wymagany szablon', text: 'Wprowadź treść wiadomości ze zmiennymi.' });
+                Swal.fire({ icon: 'warning', title: 'Wymagany szablon', text: 'Wprowadź treść wiadomości przed uruchomieniem wysyłki.' });
                 return;
             }
 
-            const items = parsedCsvData.map(row => {
-                let msg = template;
-                Object.keys(row).forEach(k => {
-                    msg = msg.replaceAll(`[%${k}%]`, row[k] || '');
-                });
-                return { to: row[phoneField], message: msg };
-            }).filter(i => i.to && i.message);
+            if (items.length === 0) {
+                Swal.fire({ icon: 'warning', title: 'Brak odbiorców', text: 'W wybranej kolumnie nie znaleziono żadnych poprawnych numerów telefonów.' });
+                return;
+            }
+
+            // Estimate SMS length & parts from sample item
+            const sampleMsg = items[0].message || template;
+            let isUnicode = false;
+            for (let i = 0; i < sampleMsg.length; i++) {
+                if (!gsm7Chars.includes(sampleMsg[i])) { isUnicode = true; break; }
+            }
+            const maxPart = isUnicode ? (sampleMsg.length <= 70 ? 70 : 67) : (sampleMsg.length <= 160 ? 160 : 153);
+            const partsPerSms = Math.max(1, Math.ceil(sampleMsg.length / maxPart));
+            const estimatedPoints = (items.length * partsPerSms * 0.15).toFixed(2);
+
+            // Pre-flight confirmation summary modal
+            const confirm = await Swal.fire({
+                title: '📊 Podsumowanie przed wysyłką masową',
+                html: `
+                    <div class="text-left text-xs space-y-3 p-1 text-slate-700 dark:text-slate-200">
+                        <div class="grid grid-cols-2 gap-2 p-3 bg-slate-50 dark:bg-slate-700/50 rounded-xl border border-slate-200 dark:border-slate-600">
+                            <div>
+                                <span class="text-slate-400 block text-[11px]">Liczba odbiorców:</span>
+                                <span class="font-bold text-sm text-blue-600 dark:text-blue-400">${items.length} unikalnych numerów</span>
+                            </div>
+                            <div>
+                                <span class="text-slate-400 block text-[11px]">Pominięte duplikaty:</span>
+                                <span class="font-bold text-sm text-amber-600">${duplicatesCount} duplikatów</span>
+                            </div>
+                            <div>
+                                <span class="text-slate-400 block text-[11px]">Pole nadawcy:</span>
+                                <span class="font-bold text-sm text-slate-800 dark:text-slate-100">${sender || 'Domyślne (2Way)'}</span>
+                            </div>
+                            <div>
+                                <span class="text-slate-400 block text-[11px]">Szacowany koszt:</span>
+                                <span class="font-bold text-sm text-emerald-600">${isTest ? '0.00 pkt (TEST)' : '~' + estimatedPoints + ' pkt'}</span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <span class="text-slate-400 block text-[11px] mb-1 font-semibold">Podgląd 1. wiadomości (do: ${items[0].to}):</span>
+                            <div class="p-2.5 bg-slate-100 dark:bg-slate-900 rounded-xl font-sans text-xs border border-slate-200 dark:border-slate-700 break-words max-h-24 overflow-y-auto select-text">
+                                ${sampleMsg}
+                            </div>
+                            <div class="flex items-center justify-between text-[11px] text-slate-400 mt-1">
+                                <span>Długość: <b>${sampleMsg.length}</b> zn.</span>
+                                <span>Części: <b>${partsPerSms} SMS / numer</b> ${isUnicode ? '<span class="text-amber-500 font-bold">(Unicode)</span>' : ''}</span>
+                            </div>
+                        </div>
+
+                        ${isTest ? '<div class="p-2 bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 rounded-lg text-[11px] font-semibold">⚠️ Tryb testowy: Wiadomości nie zostaną fizycznie wysłane, punkty nie zostaną pobrane.</div>' : ''}
+                    </div>
+                `,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: `<i class="fa-solid fa-paper-plane mr-1"></i> Tak, wyślij ${items.length} SMS`,
+                cancelButtonText: 'Anuluj',
+                confirmButtonColor: '#10b981',
+                cancelButtonColor: '#64748b',
+                width: '560px'
+            });
+
+            if (!confirm.isConfirmed) return;
+
+            const sendPayloadItems = items.map(i => ({ to: i.to, message: i.message }));
 
             const progressCard = document.getElementById('csvProgressCard');
             const progressBar = document.getElementById('csvProgressBar');
@@ -3073,7 +3258,7 @@
                 const res = await fetch('/api/sms/bulk-send', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ items, test: isTest, normalize: isNormalize })
+                    body: JSON.stringify({ items: sendPayloadItems, test: isTest, normalize: isNormalize, from: sender })
                 });
                 const data = await res.json();
                 progressBar.style.width = '100%';
@@ -3090,6 +3275,8 @@
                     fetchBalance();
                     fetchStats();
                     fetchRecentHistory();
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Błąd wysyłki masowej', text: data.error });
                 }
             } catch (err) {
                 Swal.fire({ icon: 'error', title: 'Błąd połączenia', text: err.message });
